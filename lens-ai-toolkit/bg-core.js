@@ -217,7 +217,7 @@ function flashBadge(text, color) {
 // Hide / show our own on-page UI (hover button, notes) so it can't end up in a screenshot of the page.
 async function pageUi(tabId, visible) {
   try {
-    await chrome.tabs.sendMessage(tabId, { action: visible ? "showUi" : "hideUi" }, { frameId: 0 });
+    await chrome.tabs.sendMessage(tabId, { action: visible ? "showUi" : "hideUi" }); // every frame (the armed text box has an outline too)
   } catch (e) {} // no content script on this page (chrome:// ...): nothing to hide
 }
 

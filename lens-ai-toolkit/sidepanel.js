@@ -329,6 +329,7 @@
     if (!r || !r.ok) setStatus("Couldn't start: " + ((r && r.error) || "no answer"), 6000);
   }
   $("bAreaText").addEventListener("click", () => capture("areaText", "Drag over the text on your page…"));
+  $("bField").addEventListener("click", () => capture("pickField", "Click the text box on your page…"));
   $("bArea").addEventListener("click", () => capture("area", "Drag over the area on your page…"));
   $("bScreen").addEventListener("click", () => capture("screen", "Capturing the page…"));
   $("bPage").addEventListener("click", () => capture("scroll", "Capturing the whole page — don't scroll…"));

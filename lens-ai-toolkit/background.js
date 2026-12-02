@@ -4,7 +4,7 @@
 // DEBUGGING: every important step is written to the debug log (popup -> "Copy debug log").
 
 globalThis.__TK_IS_BACKGROUND = true; // log.js: the worker writes the debug log itself
-importScripts("settings.js", "log.js", "textutil.js", "bg-core.js", "bg-image.js", "bg-ocr.js", "bg-flows.js");
+importScripts("settings.js", "log.js", "textutil.js", "bg-core.js", "bg-image.js", "bg-ocr.js", "bg-flows.js", "bg-target.js");
 
 // ---------- right-click menus (each item has its own switch in the settings) ----------
 
@@ -20,6 +20,7 @@ function rebuildMenus() {
           if (s.mImageText) add("img-text", "Copy text from this image (Google AI)", ["image"]);
           if (s.mImageLens) add("img-lens", "Search this image with Google Lens", ["image"]);
           if (s.mAreaText && s.fAreaText) add("area-text", "Select an area and copy its text", everywhere);
+          if (s.mTypeInto && s.fAutoType) add("type-into", "Type copied text into this field", ["editable"]);
           if (s.mPageArea) add("page-area", "Select an area and search it", everywhere);
           if (s.mPageSearch) add("page-search", "Search this page (screenshot)", ["page", "frame"]);
           if (s.mScroll) add("page-scroll", "Capture the whole page (scrolling) → AI Mode", ["page", "frame"]);
@@ -32,7 +33,7 @@ function rebuildMenus() {
   return menuBuild;
 }
 
-const MENU_KEYS = ["mImageText", "mImageLens", "mAreaText", "mPageArea", "mPageSearch", "mScroll", "mSelection", "fAreaText"];
+const MENU_KEYS = ["mImageText", "mImageLens", "mAreaText", "mPageArea", "mPageSearch", "mScroll", "mSelection", "fAreaText", "mTypeInto", "fAutoType"];
 let lastMenuState = "";
 settingsListeners.push((s) => {
   const state = MENU_KEYS.map((k) => (s[k] ? 1 : 0)).join("");
@@ -67,6 +68,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     });
   } else if (id === "img-lens" && info.srcUrl) {
     searchImageUrl(info.srcUrl);
+  } else if (id === "type-into") {
+    chrome.tabs.sendMessage(tab.id, { action: "armFromContext" }, { frameId: info.frameId || 0 }).catch(() => log("type-into: the page can't be reached"));
   } else if (id === "area-text") {
     startAreaSelection(tab, { type: "text", via: "area text (menu)" });
   } else if (id === "page-area") {
@@ -109,7 +112,8 @@ chrome.commands.onCommand.addListener(async (command, tab0) => {
     log("command ignored: no active tab");
     return;
   }
-  if (command === "search_screen") searchFullScreen(tab, { type: "search", via: "screenshot (shortcut)" });
+  if (command === "pick_field") pickField(tab);
+  else if (command === "search_screen") searchFullScreen(tab, { type: "search", via: "screenshot (shortcut)" });
   else if (command === "search_area") startAreaSelection(tab, { type: "search", via: "area (shortcut)" });
   else if (command === "copy_area_text") {
     if (!s.fAreaText) {
@@ -200,8 +204,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     case "bubbleCopied": {
       const s = currentSettings();
       if (s.fCopyHistory && msg.text) TK.recordCopy(String(msg.text), { engine: msg.engine || "", via: "preview" }).catch(() => {});
+      if (msg.text && tab) {
+        // preview mode: "Copy" is the moment the text is handed over, so it is typed into the armed box now
+        autoTypeText(String(msg.text), tab.id).then((r) => {
+          if (r && !r.ok) toastTab(tab.id, r.note, "error");
+        });
+      }
       return false;
     }
+
+    // ----- "type into a field" -----
+    case "targetSet":
+      setTarget(msg, sender).catch((e) => log("setTarget failed", { message: e.message }));
+      return false;
+    case "fieldToast":
+      if (tab) toastTab(tab.id, String(msg.text || "").slice(0, 200), msg.kind);
+      return false;
+    case "targetInfo":
+      return reply(getTarget().then((t) => (t ? { label: t.label, host: t.host, tabId: t.tabId } : null)), sendResponse);
+    case "targetClear":
+      return reply(clearTarget(true).then((had) => ({ ok: true, had })), sendResponse);
 
     // ----- the side panel -----
     case "taskChoose":
@@ -267,6 +289,8 @@ async function popupAction(msg) {
     case "scroll":
       startScrollCapture(tab, { type: "search", via: "whole page (popup)" });
       break;
+    case "pickField":
+      return pickField(tab, true);
     case "openAi":
       openAiWithPrompt(s.defaultPrompt, tab, Promise.resolve(false), "popup: open AI Mode", "default", expectPanel).catch(() => {});
       break;

@@ -566,12 +566,14 @@
     log("copy result", { chars: text.length, copiedVia: how, readFrom: result.how });
     if (how) {
       const note = result.how === "code block" ? "" : " (read from the " + result.how + " — may include extra lines)";
-      banner.set("copied " + text.length + " characters ✓" + note, "ok", { label: "Copy again", onClick: () => copyText(text) });
+      const typedNote = r && r.typedNote ? " · " + r.typedNote : ""; // "type into a field"
+      const typedKind = r && r.typedOk === false ? "error" : "ok";
+      banner.set("copied " + text.length + " characters ✓" + note + typedNote, typedKind, { label: "Copy again", onClick: () => copyText(text) });
       if (IN_PANEL) {
-        await send({ action: "notifySource", message: "Copied " + text.length + " characters ✓" }); // the page you were on is still in front
+        await send({ action: "notifySource", message: "Copied " + text.length + " characters ✓" + typedNote, kind: typedKind }); // the page you were on is still in front
       } else if (task.afterCopy === "return") {
         await sleep(900);
-        await send({ action: "returnToSource", message: "Copied " + text.length + " characters ✓" });
+        await send({ action: "returnToSource", message: "Copied " + text.length + " characters ✓" + typedNote });
       }
     } else {
       banner.set("the browser blocked the automatic copy — click Copy.", "error", {

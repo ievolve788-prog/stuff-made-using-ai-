@@ -1,4 +1,4 @@
-# Lens AI Toolkit 2.0
+# Lens AI Toolkit 2.1
 
 One Chrome extension that puts **Google AI Mode** (and optionally Google Lens) one click away from any
 image or any part of any page — in a **side panel** or a normal tab. Every feature has its own
@@ -22,6 +22,23 @@ on/off switch. No account, no paywall, no tracking, no server of mine: everythin
 | **Prompt history** | Every prompt that is sent (presets, your own, default prompt, selections, and what you type in AI Mode yourself) is saved. Side panel → 🕘 History: search it, **Ask** again, **Copy**, **Use as default**, delete one or clear all. Also viewable / exportable in Settings. Last 300, repeats are merged and counted. |
 | **Add screenshots to the same open chat** | New screenshots go into the AI Mode chat that is already open in the side panel instead of starting a new one. Switch: Settings, or the "add to this chat" checkbox in the side panel header. If the open chat can't take the image, a fresh chat is started automatically. |
 | **Select an area → only its text → copied** | Right-click → *Select an area and copy its text*, **Alt+Shift+K**, popup button, or **✂ Text** in the side panel. Drag a rectangle; AI Mode is asked to return *only the text in that rectangle* and the text lands on your clipboard (toast tells you). If there's no text, your clipboard is left alone. |
+
+## New in 2.1: type the copied text into a field (ON, but does nothing until you pick a field)
+
+Workflow: **pick the text box → drag over the text → it is copied *and* typed into that box.**
+
+1. **Pick the box** — any of these:
+   * put the cursor in the box and press **Ctrl+Shift+K** (used at once);
+   * press **Ctrl+Shift+K** and then click the box (it gets highlighted; Esc cancels; clicks on other things are ignored while picking);
+   * **right-click the box → "Type copied text into this field"**;
+   * the **⌨ Pick the field…** button in the popup, or **⌨ Field** in the side panel.
+2. The box gets a blue dashed outline. By default the **area selector starts immediately** (switch: *After picking the field, start "select an area" straight away*) — drag over the text.
+3. The text is read, copied to the clipboard **and typed into the box** (green flash). Then the box is forgotten (switch: *Keep the field for the next copies too* keeps it armed for 30 minutes / until the tab closes / until you press Clear in the popup).
+
+Switches (Settings → "Type copied text into a field"): the feature itself · start the area selector straight after picking · replace the box's content **or** insert at the cursor · press Enter / submit the form after typing (off by default) · keep the field for the next copies · the right-click item.
+
+Notes: works for ordinary text boxes, search boxes, text areas, rich-text ("contenteditable") boxes and boxes inside iframes, and on any text copied with this extension (area, hover button, image menu, preview "Copy"). It is **never** done for password boxes, for the self-test, or for "ask AI" answers. If the box is on another tab, that tab is brought to the front. If the page has re-drawn or reloaded the box, the text is still copied and you are told to pick again.
+In single-line boxes line breaks become spaces; text areas keep them.
 
 ## Extra features (each has its own switch)
 
@@ -49,12 +66,14 @@ on/off switch. No account, no paywall, no tracking, no server of mine: everythin
 |---|---|
 | Alt+Shift+L | Search the visible page |
 | Alt+Shift+S | Select an area and search it |
-| Alt+Shift+K | Select an area and copy its text |
-| Alt+Shift+M | Open AI Mode |
-| *(none)* | Whole-page scroll capture — set one at `chrome://extensions/shortcuts` |
+| Alt+Shift+K | Select an area and copy its text (typed into the picked field, if there is one) |
+| Ctrl+Shift+K | Pick the text box that copied text should be typed into |
+| *(none)* | Open AI Mode, whole-page scroll capture — set your own at `chrome://extensions/shortcuts` |
 
-(Alt+Shift+A / C and a few other letters are not assignable in Chromium, so I avoided them. If a key is taken by
-another extension, Chrome leaves it unassigned — set your own at `chrome://extensions/shortcuts`.)
+Chrome's rules, which shaped this list: an extension may suggest at most **4** default shortcuts, and **Ctrl+Alt+letter
+combinations are not allowed for extensions at all** (so "Ctrl+Alt+K" is impossible; Ctrl+Shift+K is the closest).
+Alt+Shift+A / C and a few other letters are not assignable in Chromium either. If a key is taken by another
+extension, Chrome leaves it unassigned. Everything can be re-assigned at `chrome://extensions/shortcuts`.
 
 ## Why these permissions
 
@@ -87,6 +106,11 @@ history deletes it; removing the extension deletes everything.
   tab by itself after ~15 s (6 s when reusing a chat). Setting "Open in: new tab" avoids the panel completely.
 * **Right-click menu clicks and keyboard shortcuts** are written to Chrome's documentation and tested with
   mocked APIs, but could not be pressed by a real keyboard/mouse in my test setup.
+* **Typing into fields** uses the browser's own text-insertion command (like real typing, so undo works and most sites
+  notice), with a fallback that sets the value and fires the usual input events. A few sites (some canvas-based editors,
+  custom widgets, boxes in closed shadow DOM, Google Docs) don't accept it. "Press Enter / submit" submits the box's form,
+  or sends Enter key events — works on most search boxes, not guaranteed everywhere; be careful with chat boxes.
+  Browser pages (`chrome://`), the Web Store and Chrome's PDF viewer can't be used by any extension.
 * "Same chat" uses the chat's own page; if you changed to a different Google page inside the panel it starts a new chat.
 * The offline reader is English only and weaker than AI on handwriting, stylised fonts and tiny text.
 * Scroll capture uses the page's own scrolling only (not scrolling boxes inside web apps); sticky headers repeat;
@@ -103,5 +127,5 @@ content, no AI answers. Read it before sharing if you used private text.
 ## Files
 
 `manifest.json` · `background.js` + `bg-*.js` (service worker) · `ai-task.js` (runs inside the Google page) ·
-`page-ui.js` (hover button, toasts, preview) · `area-select.js/.css` · `sidepanel.*` · `options.*` · `popup.*` ·
+`page-ui.js` (hover button, toasts, preview) · `field-target.js` + `bg-target.js` (type into a field) · `area-select.js/.css` · `sidepanel.*` · `options.*` · `popup.*` ·
 `offscreen.*` + `vendor/` (Tesseract.js, Apache-2.0 licences included).

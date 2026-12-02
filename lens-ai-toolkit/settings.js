@@ -64,6 +64,11 @@
     fHistory: true, // remember every prompt that is sent
     fReuse: true, // new screenshots go into the chat that is already open in the side panel
     fAreaText: true, // select an area -> exact text -> clipboard (menu, shortcut, panel button)
+    fAutoType: true, // also type copied text into a text box you picked (inert until you pick one)
+    autoTypeChain: true, // after picking the box, start "select an area" straight away
+    autoTypeMode: "replace", // "replace" the box's content | "insert" at the cursor
+    autoTypeSubmit: false, // press Enter / submit the form after typing
+    autoTypeKeep: false, // keep the box armed for the next copies too (default: once)
 
     // ----- extra features -----
     fHover: true, // the hover button on images
@@ -85,7 +90,8 @@
     mPageArea: true,
     mAreaText: true,
     mSelection: true,
-    mScroll: true
+    mScroll: true,
+    mTypeInto: true
   };
 
   TK.getSettings = () => chrome.storage.local.get(TK.DEFAULTS);

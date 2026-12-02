@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Lens AI Toolkit",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Google Lens + Google AI Mode toolkit: search a screenshot or area, hover an image or select an area to copy its exact text, side-panel chat, prompt history. Every feature has its own switch. No tracking, no paywall.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "clipboardWrite", "contextMenus", "sidePanel", "declarativeNetRequest", "scripting", "offscreen"],
@@ -45,12 +45,15 @@
       "description": "Select an area and search it with Google Lens / AI Mode"
     },
     "open_ai_mode": {
-      "suggested_key": { "default": "Alt+Shift+M" },
       "description": "Open Google AI Mode"
     },
     "copy_area_text": {
       "suggested_key": { "default": "Alt+Shift+K" },
       "description": "Select an area and copy the exact text in it"
+    },
+    "pick_field": {
+      "suggested_key": { "default": "Ctrl+Shift+K" },
+      "description": "Pick the text box that copied text should be typed into"
     },
     "scroll_capture": {
       "description": "Capture the whole page (scrolling) and send it to AI Mode"
@@ -59,7 +62,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["settings.js", "log.js", "page-ui.js"],
+      "js": ["settings.js", "log.js", "page-ui.js", "field-target.js"],
       "all_frames": true,
       "run_at": "document_idle"
     },

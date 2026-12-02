@@ -32,11 +32,12 @@
     $("qReuse").checked = !!s.fReuse;
     $("qAreaText").checked = !!s.fAreaText;
     $("qHover").checked = !!s.fHover;
+    $("qAutoType").checked = !!s.fAutoType;
   });
 
   // ---------- quick switches ----------
 
-  for (const [id, key] of [["qHistory", "fHistory"], ["qReuse", "fReuse"], ["qAreaText", "fAreaText"], ["qHover", "fHover"]]) {
+  for (const [id, key] of [["qHistory", "fHistory"], ["qReuse", "fReuse"], ["qAreaText", "fAreaText"], ["qHover", "fHover"], ["qAutoType", "fAutoType"]]) {
     $(id).addEventListener("change", (e) => {
       S[key] = e.target.checked;
       chrome.storage.local.set({ [key]: e.target.checked });
@@ -74,6 +75,24 @@
   $("area").addEventListener("click", () => run("area", true));
   $("screen").addEventListener("click", () => run("screen", !needsPanel.screen()));
   $("scroll").addEventListener("click", () => run("scroll", true));
+  $("pickField").addEventListener("click", () => run("pickField", true));
+
+  // which field is armed right now (asked from the service worker, which keeps it)
+  function showField() {
+    chrome.runtime.sendMessage({ action: "targetInfo" }, (t) => {
+      if (chrome.runtime.lastError) return;
+      $("ft").hidden = !t;
+      if (t) $("ftLabel").textContent = "⌨ Next copied text goes into “" + (t.label || "text box") + "” on " + (t.host || "this page");
+    });
+  }
+  $("ftClear").addEventListener("click", () => {
+    chrome.runtime.sendMessage({ action: "targetClear" }, () => {
+      void chrome.runtime.lastError;
+      showField();
+      say("Field cleared.");
+    });
+  });
+  showField();
   $("openAi").addEventListener("click", () => run("openAi", !needsPanel.openAi()));
   $("selfTest").addEventListener("click", () => {
     $("st").className = "";

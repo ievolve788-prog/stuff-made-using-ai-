@@ -23,6 +23,9 @@
     textarea { display: none; width: 100%; height: 110px; margin-top: 6px; font: 11px/1.3 ui-monospace, monospace; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
     .links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
     .links button { padding: 3px 8px; font-size: 12px; }
+    .ft { margin-top: 6px; font-size: 12px; color: var(--blue); display: flex; align-items: center; gap: 8px; }
+    .ft[hidden] { display: none; }
+    .ft button { padding: 1px 8px; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -33,14 +36,17 @@
     <button id="area" title="Alt+Shift+S">▭ Search an area<small>Alt+Shift+S</small></button>
     <button id="screen" title="Alt+Shift+L">▣ Search this page<small>Alt+Shift+L</small></button>
     <button id="scroll" title="Scroll and stitch the whole page">↕ Whole page<small>scrolling capture</small></button>
-    <button id="openAi" title="Alt+Shift+M">✦ Open AI Mode<small>Alt+Shift+M</small></button>
+    <button id="openAi" title="Open Google AI Mode (you can give it a shortcut at chrome://extensions/shortcuts)">✦ Open AI Mode<small>google.com/ai</small></button>
     <button id="panel" title="Open the side panel (chat + history)">▤ Side panel<small>chat · history</small></button>
+    <button id="pickField" class="wide" title="Ctrl+Shift+K — click into the text box (or have the cursor in it), then the next copied text is typed there">⌨ Pick the field to type into<small>Ctrl+Shift+K · then select an area · text is copied and typed there</small></button>
   </div>
+  <div id="ft" class="ft" hidden><span id="ftLabel"></span> <button id="ftClear" title="Stop typing into that field">Clear</button></div>
 
   <div class="sec">
     <label class="t"><input type="checkbox" id="qHistory"> Prompt history</label>
     <label class="t"><input type="checkbox" id="qReuse"> Add screenshots to the open chat</label>
     <label class="t"><input type="checkbox" id="qAreaText"> Area → text → copy</label>
+    <label class="t"><input type="checkbox" id="qAutoType"> Also type copied text into a picked field</label>
     <label class="t"><input type="checkbox" id="qHover"> Hover button on images</label>
     <div class="links"><button id="settings">All settings…</button></div>
   </div>

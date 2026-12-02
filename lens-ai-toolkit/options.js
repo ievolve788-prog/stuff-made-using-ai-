@@ -25,6 +25,18 @@
       ]
     },
     {
+      id: "type",
+      title: "Type copied text into a field",
+      desc: "Pick a text box (a search field, a form, a chat box…) and the next text you copy with this extension is also typed there. Pick it with Ctrl+Shift+K (cursor already in the box, or then click it), right-click on the box → “Type copied text into this field”, or the ⌨ buttons in the popup / side panel. Never used on password boxes.",
+      opts: [
+        { k: "fAutoType", t: TOGGLE, l: "Type copied text into the field I picked", h: "Nothing changes until you pick a field. The text is still copied to your clipboard as well." },
+        { k: "autoTypeChain", t: TOGGLE, l: "After picking the field, start “select an area” straight away", h: "Your workflow in one go: pick the box → drag over the text → it is copied and typed. Off: pick the box, then start the copy yourself (Alt+Shift+K, menu, hover button…). Needs “Select an area → exact text” switched on." },
+        { k: "autoTypeMode", t: SELECT, l: "How the text goes in", options: [["replace", "Replace what is in the box"], ["insert", "Insert at the cursor (keep what is there)"]] },
+        { k: "autoTypeSubmit", t: TOGGLE, l: "Press Enter / submit the form after typing", h: "Handy for search boxes. Works on most pages, not all. Be careful with chat boxes — it would send the message." },
+        { k: "autoTypeKeep", t: TOGGLE, l: "Keep the field for the next copies too", h: "Off (safer): the field is used once, then forgotten. On: every text you copy keeps going into the same box until you clear it (popup → Clear), close the tab, or 30 minutes pass." }
+      ]
+    },
+    {
       id: "open",
       title: "Where and how AI Mode opens",
       opts: [
@@ -78,6 +90,7 @@
         { k: "mPageSearch", t: TOGGLE, l: "Search this page (screenshot)" },
         { k: "mScroll", t: TOGGLE, l: "Capture the whole page (scrolling) → AI Mode", h: "Scrolls the page and stitches screenshots. Sticky headers repeat, lazy-loaded parts may be blank, very tall pages are shrunk." },
         { k: "mSelection", t: TOGGLE, l: "On selected text: Ask Google AI Mode about it" },
+        { k: "mTypeInto", t: TOGGLE, l: "On a text box: Type copied text into this field" },
         { k: "selectionPrefix", t: TEXT, l: "Text put before the selection", h: "e.g. “Explain simply: ”. Empty = ask the selected text as it is." }
       ]
     }

@@ -68,7 +68,8 @@ async function presentResult(task, text, engine) {
   }
   if (s.fCopyHistory) TK.recordCopy(text, { engine, via: (task && task.via) || "" }).catch(() => {});
   flashBadge("✓", "#188038");
-  return { copy: true, text };
+  const typed = await autoTypeText(text, task && task.sourceTabId); // "type into a field", if one is armed
+  return { copy: true, text, typedNote: typed ? typed.note : "", typedOk: typed ? typed.ok : undefined };
 }
 
 async function handleTaskResult(key, msg) {
@@ -129,7 +130,7 @@ async function runLocalTask(task, image, s, mayFallBack) {
   const out = await presentResult(task, text, "local");
   if (out.copy) {
     if (await offscreenCopy(out.text)) {
-      toastTab(task.sourceTabId, "Copied " + out.text.length + " characters ✓ (offline reader, " + res.confidence + "% sure)", "ok");
+      toastTab(task.sourceTabId, "Copied " + out.text.length + " characters ✓ (offline reader, " + res.confidence + "% sure)" + (out.typedNote ? " · " + out.typedNote : ""), out.typedOk === false ? "error" : "ok");
     } else {
       const shown = await bubbleTab(task.sourceTabId, { text: out.text, copied: false, engine: "local", note: "The browser blocked the automatic copy — press Copy." });
       if (!shown) flashBadge("!", "#d93025");
@@ -443,6 +444,7 @@ async function panelCapture(purpose, windowId) {
   else if (purpose === "area") startAreaSelection(tab, { type: "search", via: "panel: area", expectPanel: true });
   else if (purpose === "areaText") startAreaSelection(tab, { type: "text", via: "panel: area text", expectPanel: true });
   else if (purpose === "scroll") startScrollCapture(tab, { type: "search", via: "panel: whole page", expectPanel: true });
+  else if (purpose === "pickField") pickField(tab, true);
   else return { ok: false, error: "unknown action" };
   return { ok: true };
 }
