@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local TSV Video Manager</title>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --card: #181818;
+      --hover: #252525;
+      --text: #f1f1f1;
+      --muted: #aaa;
+      --accent: #3ea6ff;
+      --danger: #ff4e45;
+      --ok: #2ba640;
+      --border: #2a2a2a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px;
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: var(--card);
+      padding: 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      position: sticky;
+      top: 10px;
+      z-index: 10;
+      border: 1px solid var(--border);
+    }
+    button, label.btn {
+      background: #272727;
+      color: var(--text);
+      border: 1px solid #3a3a3a;
+      padding: 8px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover:not(:disabled), label.btn:hover { background: #383838; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 600; }
+    button.success { background: var(--ok); color: #fff; border-color: var(--ok); }
+    button.danger { background: transparent; color: var(--danger); border-color: #442222; }
+    button.danger:hover:not(:disabled) { background: #3a1515; }
+    input[type="file"] { display: none; }
+    input[type="text"], select {
+      background: #121212;
+      color: var(--text);
+      border: 1px solid #333;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    input[type="text"] { min-width: 200px; flex: 1; }
+
+    /* Status & Pagination Bar */
+    .info-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+      padding: 0 4px;
+    }
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pagination button { padding: 5px 10px; font-size: 12px; }
+    .page-info { font-family: monospace; color: var(--text); }
+
+    /* Grid & Cards */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #222;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+    .card:hover { border-color: #444; transform: translateY(-2px); }
+    .card.watched { opacity: 0.6; }
+    .thumb-wrap { position: relative; cursor: pointer; background: #000; aspect-ratio: 16/9; }
+    .thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .badge {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      background: rgba(0,0,0,0.85);
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+    .watched-tag {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      background: var(--ok);
+      color: #fff;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .card-body { padding: 12px; display: flex; flex-direction: column; gap: 10px; flex: 1; justify-content: space-between; }
+    .title { font-size: 14px; line-height: 1.4; font-weight: 500; word-break: break-word; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid #262626; padding-top: 8px; }
+    .actions button { padding: 5px 8px; font-size: 12px; flex: 1; justify-content: center; }
+
+    /* Modal Player */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: #181818;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 900px;
+      overflow: hidden;
+      border: 1px solid #333;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .player-wrap { aspect-ratio: 16/9; width: 100%; background: #000; }
+    iframe { width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <label class="btn primary">📂 Open TSV/TXT <input type="file" id="fileInput" accept=".tsv,.txt,.csv" /></label>
+    <button type="button" onclick="addVideoPrompt()">➕ Add Video</button>
+    <input type="text" id="searchInput" placeholder="Search title or ID..." oninput="onFilterChange()" />
+    <select id="filterSelect" onchange="onFilterChange()">
+      <option value="all">All Videos</option>
+      <option value="unwatched">Unwatched Only</option>
+      <option value="watched">Watched Only</option>
+    </select>
+    <select id="pageSizeSelect" onchange="onPageSizeChange()" title="Items per page">
+      <option value="30">30 / page</option>
+      <option value="60" selected>60 / page</option>
+      <option value="120">120 / page</option>
+      <option value="999999">All</option>
+    </select>
+    <button type="button" class="success" onclick="exportTSV()">💾 Export TSV</button>
+    <button type="button" class="danger" onclick="clearStorage()">🗑️ Clear Cache</button>
+  </div>
+
+  <div class="info-bar">
+    <div>
+      <span id="statusText">Ready. Open a TSV/TXT file to load videos.</span>
+      <span id="debugText" style="margin-left: 8px;"></span>
+    </div>
+    <div class="pagination" id="topPagination"></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="info-bar" style="justify-content: center;">
+    <div class="pagination" id="bottomPagination"></div>
+  </div>
+
+  <!-- Inline Video Player Modal -->
+  <div class="modal" id="playerModal" onclick="if(event.target===this) closePlayer()">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong id="playerTitle" style="font-size:14px;">Playing</strong>
+        <div style="display:flex; gap:8px; flex-shrink:0;">
+          <a id="extLink" href="#" target="_blank" rel="noopener"><button type="button">↗ YouTube</button></a>
+          <button type="button" class="danger" onclick="closePlayer()">✖ Close</button>
+        </div>
+      </div>
+      <div class="player-wrap" id="playerContainer"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'local_tsv_video_manager_v1';
+    const DB_NAME = 'tsv_video_manager_db';
+    const STORE_NAME = 'state';
+
+    let videos = [];
+    let currentFileName = 'updated_videos.tsv';
+    let currentPage = 1;
+    let pageSize = 60;
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        try {
+          if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(STORE_NAME)) {
+              req.result.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error || new Error('IDB open error'));
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function saveToIDB(payload) {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(payload, 'current');
+        await new Promise((res, rej) => {
+          tx.oncomplete = res;
+          tx.onerror = () => rej(tx.error);
+        });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function loadFromIDB() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).get('current');
+        return await new Promise((res, rej) => {
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => rej(req.error);
+        });
+      } catch (_) {
+        return null;
+      }
+    }
+
+    async function clearIDB() {
+      try {
+        const db = await openDB();
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).clear();
+      } catch (_) {}
+    }
+
+    function applyRestoredState(data, sourceLabel) {
+      videos = Array.isArray(data.videos) ? data.videos : [];
+      currentFileName = data.fileName || currentFileName;
+      pageSize = parseInt(data.pageSize, 10) || 60;
+      currentPage = parseInt(data.currentPage, 10) || 1;
+
+      const sizeSelect = document.getElementById('pageSizeSelect');
+      if ([30, 60, 120, 999999].includes(pageSize)) {
+        sizeSelect.value = String(pageSize);
+      } else {
+        pageSize = 60;
+        sizeSelect.value = '60';
+      }
+
+      updateStatus(`Restored ${videos.length} videos (${sourceLabel}) at Page ${currentPage}.`);
+      render();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const idbData = await loadFromIDB();
+        if (idbData && Array.isArray(idbData.videos) && idbData.videos.length) {
+          applyRestoredState(idbData, 'IndexedDB');
+          return;
+        }
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.videos) && parsed.videos.length) {
+            applyRestoredState(parsed, 'localStorage');
+            return;
+          }
+        }
+      } catch (err) {
+        console.warn('Startup cache read skipped:', err);
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      }
+      renderPagination([]);
+    });
+
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      currentFileName = file.name;
+      const reader = new FileReader();
+      reader.onload = (ev) => parseTSV(String(ev.target.result || ''));
+      reader.onerror = () => updateStatus('Error reading selected file.');
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    function parseTSV(rawText) {
+      const lines = rawText.split(/\r?\n/).filter(l => l.trim());
+      let skipped = 0;
+      const parsedList = [];
+
+      for (const line of lines) {
+        const parts = line.includes('\t') ? line.split('\t') : line.split(/\s{2,}/);
+        let id = (parts[0] || '').trim();
+
+        const idMatch = id.match(/(?:v=|youtu\.be\/|^)([a-zA-Z0-9_-]{11})(?:[&?]|$)/);
+        if (idMatch) id = idMatch[1];
+
+        if (id.length !== 11) {
+          skipped++;
+          continue;
+        }
+
+        const title = (parts[1] || 'Untitled Video').trim();
+        const rawUrl = (parts[2] || '').trim();
+        const url = (rawUrl.startsWith('http') && rawUrl.length > 15)
+          ? rawUrl
+          : `https://youtu.be/${id}`;
+        const watched = (parts[3] || '').trim().toLowerCase() === 'watched';
+
+        parsedList.push({ id, title, url, watched });
+      }
+
+      videos = parsedList;
+      currentPage = 1;
+      saveState();
+      updateStatus(
+        `Loaded ${videos.length} videos from "${currentFileName}".`,
+        skipped ? `(${skipped} skipped)` : ''
+      );
+      render();
+    }
+
+    function getFilteredVideos() {
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const filter = document.getElementById('filterSelect').value;
+
+      return videos
+        .map((v, idx) => ({ ...v, idx }))
+        .filter(v => {
+          const matchesQuery = !query || v.title.toLowerCase().includes(query) || v.id.toLowerCase().includes(query);
+          if (!matchesQuery) return false;
+          if (filter === 'watched') return v.watched;
+          if (filter === 'unwatched') return !v.watched;
+          return true;
+        });
+    }
+
+    function onFilterChange() {
+      currentPage = 1;
+      saveState();
+      render();
+    }
+
+    function onPageSizeChange() {
+      pageSize = parseInt(document.getElementById('pageSizeSelect').value, 10) || 60;
+      currentPage = 1;
+      saveState();
+      render();
+    }
+
+    function goToPage(p) {
+      currentPage = Math.max(1, p);
+      saveState();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderPagination(filtered) {
+      const totalItems = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+      if (currentPage > totalPages) {
+        currentPage = totalPages;
+      }
+
+      const start = (currentPage - 1) * pageSize;
+      const end = Math.min(start + pageSize, totalItems);
+      const pageItems = filtered.slice(start, end);
+
+      const html = totalItems === 0 ? '' : `
+        <button type="button" onclick="goToPage(${currentPage - 1})" ${currentPage <= 1 ? 'disabled' : ''}>◀ Prev</button>
+        <span class="page-info">Page ${currentPage}/${totalPages} (${start + 1}–${end} of ${totalItems})</span>
+        <button type="button" onclick="goToPage(${currentPage + 1})" ${currentPage >= totalPages ? 'disabled' : ''}>Next ▶</button>
+      `;
+
+      document.getElementById('topPagination').innerHTML = html;
+      document.getElementById('bottomPagination').innerHTML = html;
+      document.getElementById('debugText').textContent = `Total in list: ${videos.length}`;
+
+      return pageItems;
+    }
+
+    function render() {
+      const grid = document.getElementById('grid');
+      const filtered = getFilteredVideos();
+      const pageItems = renderPagination(filtered);
+
+      if (!pageItems.length) {
+        grid.innerHTML = `<div style="color:var(--muted); padding:20px;">No matching videos to display.</div>`;
+        return;
+      }
+
+      const frag = document.createDocumentFragment();
+      const temp = document.createElement('div');
+      temp.innerHTML = pageItems.map(v => `
+        <div class="card ${v.watched ? 'watched' : ''}">
+          <div class="thumb-wrap" onclick="playVideo(${v.idx})">
+            ${v.watched ? '<span class="watched-tag">✓ Watched</span>' : ''}
+            <img class="thumb" src="https://i.ytimg.com/vi/${v.id}/mqdefault.jpg"
+                 onerror="this.src='https://i.ytimg.com/vi/${v.id}/default.jpg'" loading="lazy" />
+            <span class="badge">${v.id}</span>
+          </div>
+          <div class="card-body">
+            <div class="title" title="${escapeHtml(v.title)}">${escapeHtml(v.title)}</div>
+            <div class="actions">
+              <button type="button" onclick="playVideo(${v.idx})">▶ Watch</button>
+              <button type="button" onclick="toggleWatched(${v.idx})">${v.watched ? '↩ Unwatch' : '✓ Done'}</button>
+              <button type="button" onclick="editVideo(${v.idx})">✏️ Edit</button>
+              <button type="button" class="danger" onclick="deleteVideo(${v.idx})">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      while (temp.firstChild) frag.appendChild(temp.firstChild);
+      grid.replaceChildren(frag);
+    }
+
+    async function saveState() {
+      const payload = { fileName: currentFileName, currentPage, pageSize, videos };
+      await saveToIDB(payload);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (_) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (__) {}
+      }
+    }
+
+    async function clearStorage() {
+      if (!confirm('Clear cached videos from browser? (Export TSV first if needed)')) return;
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      await clearIDB();
+      videos = [];
+      currentPage = 1;
+      render();
+      updateStatus('Cache cleared.');
+    }
+
+    function playVideo(idx) {
+      const v = videos[idx];
+      if (!v) return;
+      document.getElementById('playerTitle').textContent = v.title;
+      document.getElementById('extLink').href = v.url;
+      document.getElementById('playerContainer').innerHTML = `
+        <iframe src="https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1"
+                allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+      document.getElementById('playerModal').classList.add('open');
+
+      if (!v.watched) {
+        videos[idx].watched = true;
+        saveState();
+        render();
+      }
+    }
+
+    function closePlayer() {
+      document.getElementById('playerModal').classList.remove('open');
+      document.getElementById('playerContainer').innerHTML = '';
+    }
+
+    function toggleWatched(idx) {
+      videos[idx].watched = !videos[idx].watched;
+      saveState();
+      render();
+    }
+
+    function editVideo(idx) {
+      const v = videos[idx];
+      const newTitle = prompt('Edit Video Title:', v.title);
+      if (newTitle === null) return;
+      const newId = prompt('Edit Video ID (11 chars):', v.id);
+      if (newId === null) return;
+
+      const cleanId = newId.trim();
+      if (cleanId.length !== 11) {
+        alert('Invalid YouTube Video ID (must be 11 characters).');
+        return;
+      }
+      videos[idx].title = newTitle.trim() || v.title;
+      videos[idx].id = cleanId;
+      videos[idx].url = `https://youtu.be/${cleanId}`;
+      saveState();
+      render();
+    }
+
+    function deleteVideo(idx) {
+      if (idx < 0 || idx >= videos.length) return;
+      videos.splice(idx, 1);
+      saveState();
+      render();
+    }
+
+    function addVideoPrompt() {
+      const input = prompt('Paste YouTube URL or 11-character Video ID:');
+      if (!input) return;
+      const match = input.trim().match(/(?:v=|youtu\.be\/|^)([a-zA-Z0-9_-]{11})(?:[&?]|$)/);
+      if (!match) {
+        alert('Could not find a valid 11-character YouTube ID.');
+        return;
+      }
+      const id = match[1];
+      const title = prompt('Enter Video Title:', 'New Video') || 'Untitled Video';
+      videos.unshift({ id, title: title.trim(), url: `https://youtu.be/${id}`, watched: false });
+      currentPage = 1;
+      saveState();
+      render();
+    }
+
+    function exportTSV() {
+      if (!videos.length) return alert('No videos to export!');
+      const tsvContent = videos.map(v => {
+        const base = `${v.id}\t${v.title}\t${v.url}`;
+        return v.watched ? `${base}\twatched` : base;
+      }).join('\n');
+
+      const blob = new Blob([tsvContent], { type: 'text/tab-separated-values;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = currentFileName.endsWith('.tsv') ? currentFileName : `${currentFileName}.tsv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function updateStatus(msg, dbg = '') {
+      document.getElementById('statusText').textContent = msg;
+      if (dbg) document.getElementById('debugText').textContent = dbg;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+  </script>
+</body>
+</html>
